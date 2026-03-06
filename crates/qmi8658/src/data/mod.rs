@@ -137,7 +137,6 @@ pub struct RawBlock {
 /// Decodes a raw block buffer into a structured sample.
 pub(crate) fn decode_raw_block(
     buffer: &[u8; RAW_BLOCK_LEN],
-    big_endian: bool,
     accel_enabled: bool,
     gyro_enabled: bool,
 ) -> RawBlock {
@@ -146,16 +145,15 @@ pub(crate) fn decode_raw_block(
         buffer[RAW_BLOCK_TIMESTAMP_OFFSET + 1],
         buffer[RAW_BLOCK_TIMESTAMP_OFFSET + 2],
     ]);
-    let temperature = TemperatureRaw::from_bytes(
+    let temperature = TemperatureRaw::from_le_bytes(
         [
             buffer[RAW_BLOCK_TEMPERATURE_OFFSET],
             buffer[RAW_BLOCK_TEMPERATURE_OFFSET + 1],
         ],
-        big_endian,
     );
 
     let accel = if accel_enabled {
-        Some(AccelRaw::from_bytes(
+        Some(AccelRaw::from_le_bytes(
             [
                 buffer[RAW_BLOCK_ACCEL_OFFSET],
                 buffer[RAW_BLOCK_ACCEL_OFFSET + 1],
@@ -164,14 +162,13 @@ pub(crate) fn decode_raw_block(
                 buffer[RAW_BLOCK_ACCEL_OFFSET + 4],
                 buffer[RAW_BLOCK_ACCEL_OFFSET + 5],
             ],
-            big_endian,
         ))
     } else {
         None
     };
 
     let gyro = if gyro_enabled {
-        Some(GyroRaw::from_bytes(
+        Some(GyroRaw::from_le_bytes(
             [
                 buffer[RAW_BLOCK_GYRO_OFFSET],
                 buffer[RAW_BLOCK_GYRO_OFFSET + 1],
@@ -180,7 +177,6 @@ pub(crate) fn decode_raw_block(
                 buffer[RAW_BLOCK_GYRO_OFFSET + 4],
                 buffer[RAW_BLOCK_GYRO_OFFSET + 5],
             ],
-            big_endian,
         ))
     } else {
         None
@@ -400,21 +396,27 @@ mod tests {
     #[test]
     fn decode_raw_block_little_endian() {
         let mut buffer = [0u8; RAW_BLOCK_LEN];
-        buffer[RAW_BLOCK_TIMESTAMP_OFFSET] = 0x01;
-        buffer[RAW_BLOCK_TIMESTAMP_OFFSET + 1] = 0x02;
-        buffer[RAW_BLOCK_TIMESTAMP_OFFSET + 2] = 0x03;
-        buffer[RAW_BLOCK_TEMPERATURE_OFFSET] = 0x10;
-        buffer[RAW_BLOCK_TEMPERATURE_OFFSET + 1] = 0x00;
+        buffer[RAW_BLOCK_TIMESTAMP_OFFSET + 0] = 0x01; // Timestamp Low
+        buffer[RAW_BLOCK_TIMESTAMP_OFFSET + 1] = 0x02; // Timestamp Mid
+        buffer[RAW_BLOCK_TIMESTAMP_OFFSET + 2] = 0x03; // Timestamp High
+        buffer[RAW_BLOCK_TEMPERATURE_OFFSET + 0] = 0x10; // Temp Low
+        buffer[RAW_BLOCK_TEMPERATURE_OFFSET + 1] = 0x00; // Temp High
 
-        buffer[RAW_BLOCK_ACCEL_OFFSET] = 0x01;
-        buffer[RAW_BLOCK_ACCEL_OFFSET + 2] = 0x02;
-        buffer[RAW_BLOCK_ACCEL_OFFSET + 4] = 0x03;
+        buffer[RAW_BLOCK_ACCEL_OFFSET + 0] = 0x01; // X Low
+        buffer[RAW_BLOCK_ACCEL_OFFSET + 1] = 0x00; // X High
+        buffer[RAW_BLOCK_ACCEL_OFFSET + 2] = 0x02; // Y Low
+        buffer[RAW_BLOCK_ACCEL_OFFSET + 3] = 0x00; // Y High
+        buffer[RAW_BLOCK_ACCEL_OFFSET + 4] = 0x03; // Z Low
+        buffer[RAW_BLOCK_ACCEL_OFFSET + 5] = 0x00; // Z High
 
-        buffer[RAW_BLOCK_GYRO_OFFSET] = 0x04;
-        buffer[RAW_BLOCK_GYRO_OFFSET + 2] = 0x05;
-        buffer[RAW_BLOCK_GYRO_OFFSET + 4] = 0x06;
+        buffer[RAW_BLOCK_GYRO_OFFSET + 0] = 0x04; // X Low
+        buffer[RAW_BLOCK_GYRO_OFFSET + 1] = 0x00; // X High
+        buffer[RAW_BLOCK_GYRO_OFFSET + 2] = 0x05; // Y Low
+        buffer[RAW_BLOCK_GYRO_OFFSET + 3] = 0x00; // Y High
+        buffer[RAW_BLOCK_GYRO_OFFSET + 4] = 0x06; // Z Low
+        buffer[RAW_BLOCK_GYRO_OFFSET + 5] = 0x00; // Z High
 
-        let block = decode_raw_block(&buffer, false, true, true);
+        let block = decode_raw_block(&buffer, true, true);
         assert_eq!(block.timestamp.ticks, 0x030201);
         assert_eq!(block.temperature.value, 0x0010);
 
@@ -426,21 +428,5 @@ mod tests {
         assert_eq!(gyro.x, 4);
         assert_eq!(gyro.y, 5);
         assert_eq!(gyro.z, 6);
-    }
-
-    #[test]
-    fn decode_raw_block_big_endian_no_sensors() {
-        let mut buffer = [0u8; RAW_BLOCK_LEN];
-        buffer[RAW_BLOCK_TIMESTAMP_OFFSET] = 0xAA;
-        buffer[RAW_BLOCK_TIMESTAMP_OFFSET + 1] = 0xBB;
-        buffer[RAW_BLOCK_TIMESTAMP_OFFSET + 2] = 0xCC;
-        buffer[RAW_BLOCK_TEMPERATURE_OFFSET] = 0x00;
-        buffer[RAW_BLOCK_TEMPERATURE_OFFSET + 1] = 0x10;
-
-        let block = decode_raw_block(&buffer, true, false, false);
-        assert_eq!(block.timestamp.ticks, 0xCCBBAA);
-        assert_eq!(block.temperature.value, 0x0010);
-        assert!(block.accel.is_none());
-        assert!(block.gyro.is_none());
     }
 }

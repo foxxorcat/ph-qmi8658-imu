@@ -165,8 +165,6 @@ pub struct FifoFrameFormat {
     pub gyro: bool,
     /// Whether magnetometer data is present in each frame.
     pub mag: bool,
-    /// Interpret 16-bit samples as big-endian (CTRL1.BE = 1).
-    pub big_endian: bool,
 }
 
 impl FifoFrameFormat {
@@ -176,15 +174,7 @@ impl FifoFrameFormat {
             accel,
             gyro,
             mag,
-            big_endian: false,
         }
-    }
-
-    /// Sets the endianness for frame decoding.
-    #[must_use]
-    pub const fn with_big_endian(mut self, big_endian: bool) -> Self {
-        self.big_endian = big_endian;
-        self
     }
 
     /// Returns the bytes per FIFO frame.
@@ -287,7 +277,7 @@ impl<'a> Iterator for FifoFrameIterator<'a> {
         let accel = if self.format.accel {
             let bytes = self.take6(offset);
             offset += 6;
-            Some(AccelRaw::from_bytes(bytes, self.format.big_endian))
+            Some(AccelRaw::from_le_bytes(bytes))
         } else {
             None
         };
@@ -295,7 +285,7 @@ impl<'a> Iterator for FifoFrameIterator<'a> {
         let gyro = if self.format.gyro {
             let bytes = self.take6(offset);
             offset += 6;
-            Some(GyroRaw::from_bytes(bytes, self.format.big_endian))
+            Some(GyroRaw::from_le_bytes(bytes))
         } else {
             None
         };
@@ -303,7 +293,7 @@ impl<'a> Iterator for FifoFrameIterator<'a> {
         let mag = if self.format.mag {
             let bytes = self.take6(offset);
             offset += 6;
-            Some(MagRaw::from_bytes(bytes, self.format.big_endian))
+            Some(MagRaw::from_le_bytes(bytes))
         } else {
             None
         };
@@ -382,7 +372,7 @@ mod tests {
 
     #[test]
     fn parse_accel_gyro_little_endian() {
-        let format = FifoFrameFormat::new(true, true, false).with_big_endian(false);
+        let format = FifoFrameFormat::new(true, true, false);
         let buffer = [
             0x01, 0x00, 0x02, 0x00, 0x03, 0x00, // accel: 1,2,3
             0x04, 0x00, 0x05, 0x00, 0x06, 0x00, // gyro: 4,5,6
@@ -400,20 +390,6 @@ mod tests {
         assert_eq!(gyro.y, 5);
         assert_eq!(gyro.z, 6);
         assert!(iter.next().is_none());
-    }
-
-    #[test]
-    fn parse_accel_big_endian() {
-        let format = FifoFrameFormat::new(true, false, false).with_big_endian(true);
-        let buffer = [0x00, 0x01, 0x00, 0x02, 0x00, 0x03];
-
-        let mut iter = FifoFrameIterator::new(&buffer, format);
-        let frame = iter.next().expect("frame");
-        let accel = frame.accel.expect("accel");
-
-        assert_eq!(accel.x, 1);
-        assert_eq!(accel.y, 2);
-        assert_eq!(accel.z, 3);
     }
 
     #[test]

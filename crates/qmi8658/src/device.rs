@@ -301,7 +301,7 @@ where
         let mut buffer = [0u8; 6];
         self.read_regs(Register::FifoData, &mut buffer).await?;
         self.finish_fifo_read().await?;
-        Ok(GyroRaw::from_bytes(buffer, self.settings.big_endian))
+        Ok(GyroRaw::from_le_bytes(buffer))
     }
 
     /// Runs the on-demand calibration CTRL9 command and restores configuration.
@@ -499,7 +499,6 @@ where
             self.config.gyro.is_some(),
             false,
         )
-        .with_big_endian(self.settings.big_endian)
     }
 
     /// Reads the sample timestamp.
@@ -516,7 +515,6 @@ where
             .await?;
         Ok(decode_raw_block(
             &buffer,
-            self.settings.big_endian,
             self.config.accel.is_some(),
             self.config.gyro.is_some(),
         ))
@@ -526,7 +524,7 @@ where
     pub(crate) async fn read_self_test_axes(&mut self) -> Result<SelfTestAxis, Error> {
         let mut buffer = [0u8; 6];
         self.read_regs(Register::DvXL, &mut buffer).await?;
-        Ok(SelfTestAxis::from_bytes(buffer, self.settings.big_endian))
+        Ok(SelfTestAxis::from_le_bytes(buffer))
     }
 
     /// Waits for a new sync sample to be available in STATUSINT.
@@ -592,7 +590,6 @@ where
 
         Ok(decode_raw_block(
             &buffer,
-            self.settings.big_endian,
             self.config.accel.is_some(),
             self.config.gyro.is_some(),
         ))
@@ -605,7 +602,7 @@ where
         let timestamp = self.read_timestamp().await?;
         Ok(Sample {
             timestamp,
-            data: AccelRaw::from_bytes(buffer, self.settings.big_endian),
+            data: AccelRaw::from_le_bytes(buffer),
         })
     }
 
@@ -616,7 +613,7 @@ where
         let timestamp = self.read_timestamp().await?;
         Ok(Sample {
             timestamp,
-            data: GyroRaw::from_bytes(buffer, self.settings.big_endian),
+            data: GyroRaw::from_le_bytes(buffer),
         })
     }
 
@@ -627,7 +624,7 @@ where
         let timestamp = self.read_timestamp().await?;
         Ok(Sample {
             timestamp,
-            data: TemperatureRaw::from_bytes(buffer, self.settings.big_endian),
+            data: TemperatureRaw::from_le_bytes(buffer),
         })
     }
 

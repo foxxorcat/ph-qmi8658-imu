@@ -33,6 +33,10 @@ impl SelfTestAxis {
         Self { x, y, z }
     }
 
+    pub(crate) fn from_le_bytes(bytes: [u8; 6]) -> Self {
+        Self::from_bytes(bytes, false)
+    }
+
     fn abs_exceeds(self, threshold_lsb: i16) -> bool {
         abs_i16(self.x) >= threshold_lsb
             && abs_i16(self.y) >= threshold_lsb
